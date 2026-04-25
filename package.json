@@ -1,0 +1,18 @@
+{
+  "name": "multi-agent-team",
+  "version": "1.0.0",
+  "description": "3-agent prototype: Orchestrator (Claude) + Builder (Claude) + Reviewer (OpenAI) working as a team",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "interactive": "node index.js --interactive",
+    "web": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.0",
+    "express": "^4.18.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Agent Team</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ── */
+    header {
+      margin-bottom: 2rem;
+    }
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-top: 0.3rem;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .card-title {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 1rem;
+    }
+
+    /* ── Input area ── */
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.75rem 1rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: #6366f1; }
+    textarea::placeholder { color: #475569; }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 1rem;
+      gap: 1rem;
+    }
+
+    .timer {
+      font-size: 0.85rem;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+      min-width: 50px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 1.4rem;
+      background: #6366f1;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { background: #4f46e5; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Progress log ── */
+    #progress-section { display: none; }
+
+    .log {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 1rem;
+      max-height: 420px;
+      overflow-y: auto;
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      font-size: 0.8rem;
+      line-height: 1.7;
+    }
+
+    .log-line { display: block; }
+    .log-line.phase    { color: #94a3b8; font-weight: 600; margin-top: 0.5rem; border-top: 1px solid #1e293b; padding-top: 0.5rem; }
+    .log-line.agent    { color: #94a3b8; }
+    .log-line.done     { color: #475569; }
+    .log-line.plan     { color: #60a5fa; }
+    .log-line.task     { color: #e2e8f0; font-weight: 600; margin-top: 0.5rem; }
+    .log-line.approved { color: #4ade80; }
+    .log-line.rejected { color: #f97316; }
+    .log-line.complete { color: #4ade80; font-weight: 600; }
+    .log-line.error-line { color: #f87171; }
+    .log-line.info     { color: #94a3b8; }
+
+    /* Spinner dots */
+    @keyframes blink {
+      0%, 80%, 100% { opacity: 0; }
+      40% { opacity: 1; }
+    }
+    .dots span {
+      animation: blink 1.2s infinite;
+      display: inline-block;
+    }
+    .dots span:nth-child(2) { animation-delay: 0.2s; }
+    .dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      background: #0f172a;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+    .stats-bar span { display: flex; align-items: center; gap: 0.3rem; }
+    .stats-bar .val { color: #e2e8f0; font-weight: 600; }
+
+    /* ── Result section ── */
+    #result-section { display: none; opacity: 0; transition: opacity 0.4s; }
+    #result-section.visible { display: block; opacity: 1; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+    .copy-btn {
+      padding: 0.35rem 0.9rem;
+      font-size: 0.78rem;
+      background: #334155;
+    }
+    .copy-btn:hover:not(:disabled) { background: #475569; }
+
+    /* Rendered markdown */
+    .markdown-body {
+      line-height: 1.7;
+      font-size: 0.9rem;
+    }
+    .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+      color: #f1f5f9;
+      margin: 1.2rem 0 0.5rem;
+    }
+    .markdown-body h2 { font-size: 1.05rem; border-bottom: 1px solid #334155; padding-bottom: 0.3rem; }
+    .markdown-body p { color: #cbd5e1; margin: 0.5rem 0; }
+    .markdown-body em { color: #94a3b8; }
+    .markdown-body pre {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.75rem 0;
+    }
+    .markdown-body code {
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      font-size: 0.82rem;
+      color: #a5f3fc;
+    }
+    .markdown-body pre code { color: #e2e8f0; }
+    .markdown-body hr { border: none; border-top: 1px solid #334155; margin: 1.2rem 0; }
+    .markdown-body ul, .markdown-body ol { padding-left: 1.5rem; color: #cbd5e1; }
+    .markdown-body li { margin: 0.25rem 0; }
+    .markdown-body strong { color: #f1f5f9; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <h1>🤖 Multi-Agent Team</h1>
+    <p>Orchestrator &middot; Builder &middot; Reviewer — powered by Claude + OpenAI</p>
+  </header>
+
+  <!-- Input -->
+  <div class="card">
+    <div class="card-title">Your Requirement</div>
+    <textarea id="requirement" placeholder="Describe what you want to build...&#10;&#10;Example: Build a Python function that validates email addresses with proper error handling and unit tests"></textarea>
+    <div class="input-row">
+      <div class="timer" id="timer"></div>
+      <button id="run-btn" onclick="submitRequirement()">▶ Run</button>
+    </div>
+  </div>
+
+  <!-- Progress log -->
+  <div class="card" id="progress-section">
+    <div class="card-title">Live Progress</div>
+    <div class="log" id="log"></div>
+    <div class="stats-bar" id="stats-bar" style="display:none"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="card" id="result-section">
+    <div class="result-header">
+      <div class="card-title" style="margin-bottom:0">Result</div>
+      <button class="copy-btn" onclick="copyResult()">📋 Copy</button>
+    </div>
+    <div class="markdown-body" id="result-body"></div>
+  </div>
+
+</div>
+
+<script>
+  let timerInterval = null;
+  let startTime = null;
+  let rawOutput = "";
+  let currentAgentLine = null; // DOM element for the current "working..." line
+
+  // ── Timer ──────────────────────────────────────────────────
+  function startTimer() {
+    startTime = Date.now();
+    timerInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      const m = Math.floor(elapsed / 60).toString().padStart(2, "0");
+      const s = (elapsed % 60).toString().padStart(2, "0");
+      document.getElementById("timer").textContent = `⏱ ${m}:${s}`;
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  // ── Log helpers ────────────────────────────────────────────
+  function appendLog(text, cls) {
+    const log = document.getElementById("log");
+    const line = document.createElement("span");
+    line.className = `log-line ${cls}`;
+    line.innerHTML = text;
+    log.appendChild(line);
+    log.appendChild(document.createElement("br"));
+    log.scrollTop = log.scrollHeight;
+    return line;
+  }
+
+  function removeElement(el) {
+    if (el && el.parentNode) {
+      // also remove the trailing <br>
+      const next = el.nextSibling;
+      el.parentNode.removeChild(el);
+      if (next && next.nodeName === "BR") next.parentNode.removeChild(next);
+    }
+  }
+
+  // ── Event → log line ──────────────────────────────────────
+  function handleEvent(event) {
+    switch (event.type) {
+      case "run_started":
+        break; // already shown in the form
+
+      case "phase_start":
+        appendLog(`── Phase ${event.phase}: ${event.label} ${"─".repeat(Math.max(0, 30 - event.label.length))}`, "phase");
+        break;
+
+      case "agent_start":
+        // Show animated "working..." line — we'll replace it on agent_done
+        currentAgentLine = appendLog(
+          `${event.emoji}&nbsp; <strong>${event.name}</strong> is working <span class="dots"><span>●</span><span>●</span><span>●</span></span>`,
+          "agent"
+        );
+        break;
+
+      case "agent_done":
+        // Replace the animated line with the static done line
+        removeElement(currentAgentLine);
+        currentAgentLine = null;
+        appendLog(
+          `&nbsp;&nbsp;&nbsp;✓ Done&nbsp; <span style="color:#818cf8">${event.model}</span>&nbsp; ${event.inputTokens.toLocaleString()}in / ${event.outputTokens.toLocaleString()}out&nbsp; ${(event.latencyMs / 1000).toFixed(1)}s`,
+          "done"
+        );
+        break;
+
+      case "plan_ready":
+        appendLog(`📋 <strong>Plan:</strong> ${escHtml(event.summary)} — ${event.taskCount} task${event.taskCount !== 1 ? "s" : ""}`, "plan");
+        event.tasks.forEach(t => {
+          appendLog(`&nbsp;&nbsp;&nbsp;${t.id}. ${escHtml(t.title)}`, "info");
+        });
+        break;
+
+      case "task_start":
+        appendLog(`Task ${event.taskId}: ${escHtml(event.taskTitle)}`, "task");
+        break;
+
+      case "task_approved":
+        appendLog(`✅ Task ${event.taskId} APPROVED on attempt ${event.cycle}`, "approved");
+        break;
+
+      case "task_rejected":
+        appendLog(
+          `❌ Task ${event.taskId} REJECTED (${event.cycle}/${3})${event.willRetry ? " — Builder will revise" : " — max cycles reached"}`,
+          "rejected"
+        );
+        break;
+
+      case "run_complete": {
+        const s = event.stats;
+        const elapsed = (s.totalTimeMs / 1000).toFixed(1);
+        const cost = estimateCost(s.totalInputTokens, s.totalOutputTokens);
+        appendLog(
+          `✅ Run complete — ${s.approvedTasks}/${s.totalTasks} tasks approved`,
+          "complete"
+        );
+        showStats(s, cost);
+        showResult(event.output);
+        finishRun();
+        break;
+      }
+
+      case "error":
+        appendLog(`❌ Error: ${escHtml(event.message)}`, "error-line");
+        finishRun();
+        break;
+    }
+  }
+
+  // ── Cost estimate (rough) ──────────────────────────────────
+  // Claude Opus input $15/M, output $75/M
+  // Claude Sonnet input $3/M, output $15/M
+  // GPT-4o input $5/M, output $15/M
+  // Blended rough estimate: ~$10/M input, $40/M output
+  function estimateCost(inputTokens, outputTokens) {
+    const cost = (inputTokens * 10 + outputTokens * 40) / 1_000_000;
+    return cost < 0.01 ? "<$0.01" : `~$${cost.toFixed(2)}`;
+  }
+
+  // ── Stats bar ──────────────────────────────────────────────
+  function showStats(s, cost) {
+    const bar = document.getElementById("stats-bar");
+    bar.style.display = "flex";
+    bar.innerHTML = `
+      <span>Tasks <span class="val">${s.approvedTasks}/${s.totalTasks}</span></span>
+      <span>API calls <span class="val">${s.totalApiCalls}</span></span>
+      <span>Tokens <span class="val">${(s.totalInputTokens + s.totalOutputTokens).toLocaleString()}</span></span>
+      <span>Time <span class="val">${(s.totalTimeMs / 1000).toFixed(1)}s</span></span>
+      <span>Est. cost <span class="val">${cost}</span></span>
+    `;
+  }
+
+  // ── Show rendered result ───────────────────────────────────
+  function showResult(markdown) {
+    rawOutput = markdown;
+    const section = document.getElementById("result-section");
+    document.getElementById("result-body").innerHTML = marked.parse(markdown);
+    section.style.display = "block";
+    // Trigger CSS transition
+    requestAnimationFrame(() => section.classList.add("visible"));
+  }
+
+  // ── Copy result ────────────────────────────────────────────
+  function copyResult() {
+    navigator.clipboard.writeText(rawOutput).then(() => {
+      const btn = document.querySelector(".copy-btn");
+      btn.textContent = "✓ Copied!";
+      setTimeout(() => { btn.textContent = "📋 Copy"; }, 2000);
+    });
+  }
+
+  // ── Reset UI after run finishes ────────────────────────────
+  function finishRun() {
+    stopTimer();
+    document.getElementById("run-btn").disabled = false;
+    document.getElementById("run-btn").textContent = "▶ Run";
+  }
+
+  // ── Escape HTML ────────────────────────────────────────────
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // ── Main submit ────────────────────────────────────────────
+  async function submitRequirement() {
+    const requirement = document.getElementById("requirement").value.trim();
+    if (!requirement) return;
+
+    // Reset UI
+    document.getElementById("log").innerHTML = "";
+    document.getElementById("stats-bar").style.display = "none";
+    const resultSection = document.getElementById("result-section");
+    resultSection.style.display = "none";
+    resultSection.classList.remove("visible");
+    document.getElementById("result-body").innerHTML = "";
+    rawOutput = "";
+    currentAgentLine = null;
+
+    // Show progress section
+    document.getElementById("progress-section").style.display = "block";
+
+    // Disable button, start timer
+    const btn = document.getElementById("run-btn");
+    btn.disabled = true;
+    btn.textContent = "⏳ Running…";
+    startTimer();
+
+    try {
+      const response = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requirement }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || `Server error ${response.status}`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try { handleEvent(JSON.parse(line.slice(6))); } catch (_) {}
+          }
+        }
+      }
+    } catch (err) {
+      appendLog(`❌ Error: ${escHtml(err.message)}`, "error-line");
+    }
+
+    finishRun();
+  }
+
+  // Submit on Ctrl+Enter / Cmd+Enter
+  document.getElementById("requirement").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") submitRequirement();
+  });
+</script>
+</body>
+</html>
